@@ -132,7 +132,9 @@ func TestBuildRejectsUnknownPrincipalToken(t *testing.T) {
 
 func TestBuildRejectsBadGlob(t *testing.T) {
 	raw := baseRaw()
-	raw.Principals["ai"].Hosts = []string{"web-["}
+	p := raw.Principals["ai"]
+	p.Hosts = []string{"web-["}
+	raw.Principals["ai"] = p
 	_, err := Build(raw)
 	if err == nil {
 		t.Fatal("an unclosed glob must fail validation")
@@ -141,7 +143,8 @@ func TestBuildRejectsBadGlob(t *testing.T) {
 		t.Fatalf("error should name the bad pattern: %v", err)
 	}
 	// A well-formed glob still passes.
-	raw.Principals["ai"].Hosts = []string{"web-*"}
+	p.Hosts = []string{"web-*"}
+	raw.Principals["ai"] = p
 	if _, err := Build(raw); err != nil {
 		t.Fatalf("good glob: %v", err)
 	}

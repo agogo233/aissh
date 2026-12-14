@@ -42,7 +42,7 @@ func New(cfg *config.Config) *http.Server {
 	handler := mcp.NewSSEHandler(func(*http.Request) *mcp.Server { return mcpSrv }, nil)
 	return &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           requireBearer(cfg.Token, sseGate{max: maxSSEConnections}.guard(handler)),
+		Handler:           requireBearer(cfg.Token, (&sseGate{max: maxSSEConnections}).guard(handler)),
 		ReadHeaderTimeout: 10 * time.Second,
 		// SSE sessions are long-lived; idle keepalive between MCP calls may
 		// exceed the default 2m, so give idle connections a generous window.
