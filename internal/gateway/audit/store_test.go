@@ -203,7 +203,7 @@ func TestOpenStartsPruneLoop(t *testing.T) {
 }
 
 func TestIdempotencyClaimStates(t *testing.T) {
-	s, err := Open(filepath.Join(t.TempDir(), "audit.db"), false, 0)
+	s, err := Open(filepath.Join(t.TempDir(), "audit.db"), true, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

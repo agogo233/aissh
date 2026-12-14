@@ -15,16 +15,16 @@ import (
 func boolPtr(b bool) *bool { return &b }
 
 func testGateway(t *testing.T, mutate func(*config.Config)) (*Gateway, *config.Config, *audit.Store) {
-	gw, snap, store, _ := buildTestGateway(t, mutate)
+	gw, snap, store, _ := buildTestGateway(t, mutate, false)
 	return gw, snap, store
 }
 
 // testGatewayPath is testGateway plus the audit db path (for row-count checks).
 func testGatewayPath(t *testing.T, mutate func(*config.Config)) (*Gateway, *config.Config, *audit.Store, string) {
-	return buildTestGateway(t, mutate)
+	return buildTestGateway(t, mutate, false)
 }
 
-func buildTestGateway(t *testing.T, mutate func(*config.Config)) (*Gateway, *config.Config, *audit.Store, string) {
+func buildTestGateway(t *testing.T, mutate func(*config.Config), storeOutput bool) (*Gateway, *config.Config, *audit.Store, string) {
 	t.Helper()
 	raw := &config.Config{
 		HostKeyPolicy: "strict",
@@ -52,7 +52,7 @@ func buildTestGateway(t *testing.T, mutate func(*config.Config)) (*Gateway, *con
 		t.Fatalf("config.Build: %v", err)
 	}
 	dbPath := filepath.Join(t.TempDir(), "audit.db")
-	store, err := audit.Open(dbPath, false, 0)
+	store, err := audit.Open(dbPath, storeOutput, 0)
 	if err != nil {
 		t.Fatalf("audit.Open: %v", err)
 	}
@@ -420,7 +420,8 @@ func TestExecQuotaFailureReleasesIdempotency(t *testing.T) {
 // TestExecReplaysCachedSuccess: a stored 200 result is returned without
 // re-executing or writing new audit rows.
 func TestExecReplaysCachedSuccess(t *testing.T) {
-	gw, snap, store, _ := testGatewayPath(t, func(c *config.Config) { c.Exec.Actions = actions() })
+	// storeOutput enabled so the cached record keeps its stdout.
+	gw, snap, store, _ := buildTestGateway(t, func(c *config.Config) { c.Exec.Actions = actions() }, true)
 	p := snap.Principals["ai"]
 	if st, _, err := store.ClaimIdempotency("ai", "r1", "seed"); err != nil || st != audit.IdemOurs {
 		t.Fatalf("seed claim = (%v, %v)", st, err)

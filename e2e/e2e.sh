@@ -105,9 +105,11 @@ json() { python3 -c "import sys,json;d=json.load(sys.stdin);print(d$1)"; }
 acount() { curl -sf "$ADM/v1/admin/audit?principal=e2e&limit=50" -H "Authorization: Bearer admin-secret" | json "['total']"; }
 
 # --- 5. exec uptime (success path)
-OUT=$(curl -sf -X POST "$GW/v1/exec" -H "Authorization: Bearer e2e-token" \
-  -H "Content-Type: application/json" \
+EXEC_CODE=$(curl -s -o /tmp/e2e-exec.err -w '%{http_code}' -X POST "$GW/v1/exec" \
+  -H "Authorization: Bearer e2e-token" -H "Content-Type: application/json" \
   -d '{"host_id":"target","mode":"action","action":"uptime","request_id":"req-1"}')
+test "$EXEC_CODE" = "200" || { cat /tmp/e2e-exec.err; FAIL "exec uptime expected 200, got $EXEC_CODE"; }
+OUT=$(cat /tmp/e2e-exec.err)
 SESS=$(echo "$OUT" | json "['session_id']")
 CODE=$(echo "$OUT" | json "['exit_code']")
 test "$CODE" = "0" || FAIL "uptime exit_code=$CODE (body: $OUT)"
@@ -126,10 +128,11 @@ test "$BASE_COUNT" = "$REPLAY_COUNT" \
 PASS "replay returns cached result (same session, no new audit row)"
 
 # --- 7. read-only principal: readonly action ok, write action 403
-OUTR=$(curl -sf -X POST "$GW/v1/exec" -H "Authorization: Bearer e2e-ro-token" \
-  -H "Content-Type: application/json" \
+RO_CODE=$(curl -s -o /tmp/e2e-ro.err -w '%{http_code}' -X POST "$GW/v1/exec" \
+  -H "Authorization: Bearer e2e-ro-token" -H "Content-Type: application/json" \
   -d '{"host_id":"target","mode":"action","action":"uptime"}')
-test "$(echo "$OUTR" | json "['exit_code']")" = "0" || FAIL "ro uptime: $OUTR"
+test "$RO_CODE" = "200" || { cat /tmp/e2e-ro.err; FAIL "ro uptime expected 200, got $RO_CODE"; }
+test "$(cat /tmp/e2e-ro.err | json "['exit_code']")" = "0" || FAIL "ro uptime: $(cat /tmp/e2e-ro.err)"
 CODEW=$(curl -s -o /tmp/aigate-ro.err -w '%{http_code}' -X POST "$GW/v1/exec" \
   -H "Authorization: Bearer e2e-ro-token" -H "Content-Type: application/json" \
   -d '{"host_id":"target","mode":"action","action":"touch_marker"}')
