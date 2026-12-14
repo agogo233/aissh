@@ -11,7 +11,7 @@ trap 'if test "$KEEP_DATA" = 0; then
        else
          echo "E2E failed: stack and e2e-data volume kept for inspection (see e2e/e2e-compose.yaml)" >&2
        fi' EXIT
-FAIL() { echo "E2E FAIL: $*" >&2; KEEP_DATA=1; docker compose -f e2e-compose.yaml logs --tail=50 aigate target >&2 || true; exit 1; }
+FAIL() { echo "E2E FAIL: $*" >&2; KEEP_DATA=1; docker compose -f e2e-compose.yaml logs --tail=200 aigate target >&2 || true; exit 1; }
 PASS() { echo "E2E ok: $*"; }
 
 # --- 1. build a throwaway client keypair (test-only, world-readable is fine)

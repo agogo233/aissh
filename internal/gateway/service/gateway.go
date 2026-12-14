@@ -326,6 +326,7 @@ func (g *Gateway) Exec(ctx context.Context, principalName string, p *config.Prin
 	res, execErr := sshx.Exec(execCtx, *host, rendered.Command, cfg.Exec.MaxOutput, cfg.HostKeyPolicy, cfg.KnownHosts)
 	rec.DurationMs = time.Since(start).Milliseconds()
 	if execErr != nil {
+		log.Printf("exec: ssh failed for principal=%s host=%s: %v", principalName, host.ID, execErr)
 		rec.ExitCode = -1
 		rec.Reason = policy.Redact(execErr.Error(), cfg.Exec.RedactMode)
 		rec.TimedOut = execCtx.Err() == context.DeadlineExceeded
