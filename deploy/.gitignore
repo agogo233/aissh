@@ -1,0 +1,6 @@
+# ssh-gateway runtime secrets and state (never commit)
+gateway/config.yaml
+gateway/keys/
+gateway/known_hosts
+gateway/*.db
+gateway/*.db-*

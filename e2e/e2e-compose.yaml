@@ -1,0 +1,38 @@
+# E2E stack: a real OpenSSH target + aigate (db config store + admin UI + MCP).
+# Run with ./e2e.sh; ports are bound to 127.0.0.1 only.
+services:
+  target:
+    build:
+      context: .
+      dockerfile: Dockerfile.sshd
+    restart: "no"
+    networks: [aigate-e2e]
+
+  aigate:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: "no"
+    environment:
+      # GATEWAY_TOKEN is the "e2e" principal token created in the bootstrap;
+      # the in-process MCP layer derives GATEWAY_URL from the data listener.
+      GATEWAY_TOKEN: e2e-token
+      MCP_TOKEN: e2e-mcp
+      MCP_ADDR: 0.0.0.0:8080
+    volumes:
+      - ./gateway:/etc/ssh-gateway
+      - e2e-data:/var/lib/ssh-gateway
+    ports:
+      - "127.0.0.1:19090:9090" # exec API
+      - "127.0.0.1:19091:9091" # admin API + UI
+      - "127.0.0.1:18080:8080" # MCP SSE
+    depends_on:
+      - target
+    networks: [aigate-e2e]
+
+networks:
+  aigate-e2e:
+    driver: bridge
+
+volumes:
+  e2e-data:

@@ -1,0 +1,10 @@
+FROM debian:bookworm-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssh-server \
+    && rm -rf /var/lib/apt/lists/* \
+    && ssh-keygen -A \
+    && mkdir -p /root/.ssh /run/sshd
+# Include dir is read before the main sshd_config, so this reliably wins over
+# the stock "PermitRootLogin prohibit-password".
+RUN printf 'PermitRootLogin yes\nPubkeyAuthentication yes\n' > /etc/ssh/sshd_config.d/00-aigate.conf
+ENTRYPOINT ["/usr/sbin/sshd", "-D", "-e"]

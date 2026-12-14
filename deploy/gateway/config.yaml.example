@@ -1,0 +1,97 @@
+# Example aigate configuration.
+# Copy to deploy/gateway/config.yaml and adjust before starting the stack.
+
+# Data plane (exec API). In the merged deployment it stays internal: the
+# in-process MCP layer derives its GATEWAY_URL from this address (wildcard
+# host -> 127.0.0.1), and compose never publishes 9090 to the host.
+# 127.0.0.1:9090 is enough for container deployments; use 0.0.0.0:9090 only
+# when external direct-API consumers need it open.
+listen: 127.0.0.1:9090
+# strict: only trust keys present in knownHosts (or a per-host hostKey pin).
+# tofu:   trust and append an unknown key on first contact (MITM-prone).
+hostKeyPolicy: strict
+knownHosts: /etc/ssh-gateway/known_hosts
+
+exec:
+  allow: true
+  allowRaw: false
+  timeout: 60
+  maxOutput: 8388608
+  # Per-principal concurrency; 0 falls back to these defaults.
+  maxConcurrent: 5
+  # Hard caps; 0 disables the cap.
+  maxTotalConcurrent: 32
+  maxHostConcurrent: 8
+  ratePerMinute: 60
+  # Mask credentials in stdout/stderr before returning to the AI and writing
+  # audit records. Default: on; set to off only for raw diagnostics.
+  redactMode: on
+  actions:
+    - name: uptime
+      argv: ["uptime"]
+      readOnly: true
+    - name: disk_usage
+      argv: ["df", "-h", "{{mount}}"]
+      readOnly: true
+      params:
+        mount:
+          enum: ["/", "/data", "/home"]
+    - name: docker_ps
+      argv: ["docker", "ps"]
+      readOnly: true
+
+audit:
+  db: /var/lib/ssh-gateway/audit.db
+  retentionDays: 90
+  storeOutput: false
+  # Write a pending row before exec and finalize it afterwards, so a crash
+  # mid-command still leaves evidence the command was started.
+  twoPhase: true
+
+# Where the mutable policy (hosts/principals/tokens/actions) is read from:
+#   yaml (default): the hosts/principals/tokens/actions blocks in this file.
+#   db:            a SQLite store the admin API can write; this file's policy
+#                  blocks act as the first-boot seed and as a YAML fallback.
+# configStore: yaml
+# configDB: /var/lib/ssh-gateway/config.db
+#
+# Management plane (only with configStore: db). Listen on an internal-only
+# address; TLS is terminated by a reverse proxy. Auth via adminTokenHash
+# ("sha256:<hex>", preferred) or dev-only adminToken.
+# adminListen: 0.0.0.0:9091
+# adminTokenHash: "sha256:..."
+# # Reverse proxy in front of the admin listener: trust its CIDR(s) so the
+# # per-IP limiter keys on the real operator IP, not the proxy.
+# adminTrustedProxies: ["10.0.0.0/8", "127.0.0.1"]
+
+hosts:
+  - id: web-01
+    name: Web Server 01
+    address: 10.0.0.5:22
+    user: root
+    auth:
+      type: key
+      keyFile: /etc/ssh-gateway/keys/web-01
+    # hostKey: "SHA256:..."                      # optional strict pin
+    # knownHosts: /etc/ssh-gateway/known_hosts    # optional per-host file
+
+principals:
+  ai-readonly:
+    hosts: ["web-*"]
+    actions: ["uptime", "disk_usage", "docker_ps"]
+    allowRaw: false
+    # true (or omitted): may run non-readOnly actions and raw commands.
+    # false: only actions marked readOnly may be used.
+    allowWrite: false
+
+tokens:
+  # A token authenticates the AI client against the *gateway's exec API*
+  # (/v1/exec). The in-process MCP layer forwards it as GATEWAY_TOKEN; the
+  # MCP bearer token (MCP_TOKEN) is a separate credential on the MCP endpoint.
+  # Generate:  TOKEN=$(openssl rand -hex 32)
+  # Hash:      printf %s "$TOKEN" | sha256sum | awk '{print "sha256:"$1}'
+  # Pass the hash here and the plaintext TOKEN to the container as
+  # GATEWAY_TOKEN.
+  # The placeholder below is a valid but unusable hash; replace it.
+  - hash: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    principal: ai-readonly

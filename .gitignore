@@ -1,0 +1,5 @@
+# runtime secrets and state (never commit)
+e2e/gateway/
+*.db
+*.db-*
+/aissh

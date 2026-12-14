@@ -1,0 +1,36 @@
+services:
+  aigate:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    volumes:
+      - ./gateway:/etc/ssh-gateway
+      - gateway-audit:/var/lib/ssh-gateway
+    environment:
+      # Bearer token of the principal the AI acts as (a `tokens:` plaintext).
+      # Required when the MCP layer is on; unused by the data plane itself.
+      GATEWAY_TOKEN: ${GATEWAY_TOKEN:-}
+      # Optional: sets the MCP layer on. Unset -> aigate runs data+admin only.
+      MCP_TOKEN: ${MCP_TOKEN:-}
+      # 0.0.0.0 is required inside the container for docker networking; host
+      # exposure is controlled by the loopback-only port binding below.
+      MCP_ADDR: 0.0.0.0:8080
+      # GATEWAY_URL stays unset: the in-process MCP layer derives it from the
+      # data listen address (wildcard host -> 127.0.0.1).
+    ports:
+      # MCP SSE (AI entry) and admin plane: reachable on the host's loopback
+      # only, for the TLS reverse proxy (see nginx.example.conf). The data
+      # plane (:9090) is never published. Needs adminListen: 0.0.0.0:9091 in
+      # config.yaml so the container-side listener is reachable via docker.
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9091:9091"
+
+volumes:
+  gateway-audit:
