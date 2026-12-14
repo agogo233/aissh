@@ -3,8 +3,12 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends openssh-server \
     && rm -rf /var/lib/apt/lists/* \
     && ssh-keygen -A \
+    # Deterministic host key: this target presents ONLY the ed25519 host key.
+    # The e2e pins that key's SHA256 fingerprint, so whatever host key
+    # algorithms the client prefers, the presented key always matches the pin.
+    # (A stock sshd offers rsa+ecdsa+ed25519, so a non-ed25519 negotiation
+    # would present a key the pin does not cover and the handshake would fail.)
+    # UsePAM no keeps pubkey auth working in a PAM-less container.
+    && printf 'Port 22\nHostKey /etc/ssh/ssh_host_ed25519_key\nPermitRootLogin yes\nPubkeyAuthentication yes\nPasswordAuthentication no\nUsePAM no\n' > /etc/ssh/sshd_config \
     && mkdir -p /root/.ssh /run/sshd
-# Include dir is read before the main sshd_config, so this reliably wins over
-# the stock "PermitRootLogin prohibit-password".
-RUN printf 'PermitRootLogin yes\nPubkeyAuthentication yes\n' > /etc/ssh/sshd_config.d/00-aigate.conf
 ENTRYPOINT ["/usr/sbin/sshd", "-D", "-e"]
