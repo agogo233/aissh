@@ -37,7 +37,7 @@ jobs:
           echo "CONTAINER_NAME=$CONTAINER_NAME" >> $GITHUB_ENV
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF#refs/tags/v}"
-            echo "TAGS=ghcr.io/${LOWER_NAME}:latest"$'\n'"ghcr.io/${LOWER_NAME}:${VERSION}" >> $GITHUB_ENV
+            echo "TAGS=ghcr.io/${LOWER_NAME}:latest,ghcr.io/${LOWER_NAME}:${VERSION}" >> $GITHUB_ENV
           else
             VERSION="${GITHUB_SHA::8}"
             echo "TAGS=ghcr.io/${LOWER_NAME}:latest" >> $GITHUB_ENV
